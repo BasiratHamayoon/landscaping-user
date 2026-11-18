@@ -13,7 +13,6 @@ import {
   X,
   ChevronDown,
   ChevronRight,
-  Leaf,
   MapPin,
   ArrowRight,
 } from 'lucide-react';
@@ -21,6 +20,7 @@ import { useSelector, useDispatch } from 'react-redux';
 import { selectCartCount, showCart } from '@/redux/actions/cartActions';
 import { navMenus } from '@/lib/navData';
 import SearchModal from '@/components/SearchModal';
+import MapleLogo from '@/components/MapleLogo';
 
 const toSlug = (text) =>
   text
@@ -187,7 +187,8 @@ export default function Navbar() {
 
   return (
     <header className="w-full sticky top-0 z-[999]">
-      <div className="bg-primary text-white text-xs py-1.5 px-8 sm:px-12 lg:px-20 xl:px-28">
+      {/* Top Banner */}
+      <div className="bg-[#1b3d24] text-white text-xs py-1.5 px-8 sm:px-12 lg:px-20 xl:px-28">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4 sm:gap-6">
             <a
@@ -195,46 +196,34 @@ export default function Navbar() {
               className="flex items-center gap-1.5 hover:text-white/80 transition-colors"
             >
               <Phone size={11} />
-              <span className="hidden sm:inline">+971 50 123 4567</span>
+              <span className="hidden sm:inline">+971 58 645 3671</span>
             </a>
             <span className="hidden md:flex items-center gap-1.5">
               <Truck size={11} />
-              Free Delivery on Orders Above AED 200
+              Free Delivery & Consultation on Orders Above AED 200
             </span>
           </div>
           <a
-            href="mailto:info@royalplantscape.ae"
+            href="mailto:info@themaplelandscaping.com"
             className="flex items-center gap-1.5 hover:text-white/80 transition-colors"
           >
             <Mail size={11} />
-            <span className="hidden sm:inline">info@royalplantscape.ae</span>
+            <span className="hidden sm:inline">info@themaplelandscaping.com</span>
           </a>
         </div>
       </div>
 
+      {/* Main Navbar */}
       <nav
         className={`bg-white px-8 sm:px-12 lg:px-20 xl:px-28 transition-shadow duration-300 ${
           scrolled ? 'shadow-lg' : 'shadow-sm'
         }`}
       >
-        <div className="flex items-center justify-between h-16 md:h-[72px]">
-          <Link href="/" className="flex items-center gap-2.5 flex-shrink-0">
-            <div className="w-9 h-9 md:w-10 md:h-10 bg-primary rounded-full flex items-center justify-center">
-              <Leaf size={18} className="text-white" />
-            </div>
-            <div className="leading-tight">
-              <span
-                className="text-base md:text-lg font-bold text-darkText tracking-tight"
-                style={{ fontFamily: 'var(--font-playfair)' }}
-              >
-                ROYAL PLANTSCAPE
-              </span>
-              <span className="block text-[9px] md:text-[10px] text-gray-400 tracking-[0.15em] uppercase -mt-0.5">
-                Landscape & Gardening
-              </span>
-            </div>
-          </Link>
+        <div className="flex items-center justify-between h-16 md:h-[76px]">
+          {/* Brand Logo */}
+          <MapleLogo variant="horizontal" />
 
+          {/* Desktop Navigation Links */}
           <div className="hidden lg:flex items-center gap-1">
             <Link href="/" className={navLinkClass(isActive('/'))}>
               HOME
@@ -298,15 +287,18 @@ export default function Navbar() {
             </Link>
           </div>
 
+          {/* Action Icons */}
           <div className="flex items-center gap-2">
             <button
               onClick={() => setSearchOpen(true)}
+              aria-label="Search"
               className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-gray-100 transition-colors text-darkText"
             >
               <Search size={18} />
             </button>
             <button
               onClick={() => dispatch(showCart())}
+              aria-label="Cart"
               className="relative w-9 h-9 flex items-center justify-center rounded-full hover:bg-gray-100 transition-colors text-darkText"
             >
               <ShoppingCart size={18} />
@@ -318,6 +310,7 @@ export default function Navbar() {
             </button>
             <button
               onClick={() => setMobileOpen(!mobileOpen)}
+              aria-label="Toggle menu"
               className="lg:hidden w-9 h-9 flex items-center justify-center rounded-full hover:bg-gray-100 transition-colors text-darkText"
             >
               {mobileOpen ? <X size={20} /> : <Menu size={20} />}
@@ -326,8 +319,9 @@ export default function Navbar() {
         </div>
       </nav>
 
+      {/* Mobile Menu */}
       {mobileOpen && (
-        <div className="lg:hidden fixed inset-0 top-[104px] bg-white z-[998] overflow-y-auto">
+        <div className="lg:hidden fixed inset-0 top-[108px] bg-white z-[998] overflow-y-auto">
           <div className="px-6 py-4 space-y-1">
             <Link
               href="/"

@@ -5,82 +5,91 @@ import Image from 'next/image';
 import Link from 'next/link';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
-import { MessageCircle, Leaf, ArrowRight, Sparkles } from 'lucide-react';
+import {
+  MessageCircle,
+  ArrowRight,
+  Sparkles,
+  ShieldCheck,
+  CheckCircle2,
+  Compass,
+  Trees,
+} from 'lucide-react';
 
 export default function HeroSection() {
   const container = useRef(null);
 
-  useGSAP(() => {
-    const ctx = gsap.context(() => {
+  useGSAP(
+    () => {
       const tl = gsap.timeline({
         defaults: { ease: 'power3.out' },
       });
 
+      // Background image cinematic slow zoom
       gsap.fromTo(
-        '.hero-image',
+        '.hero-bg-img',
         { scale: 1.12 },
         { scale: 1, duration: 2.2, ease: 'power2.out' }
       );
 
-      tl.from('.hero-gradient', {
-        x: -80,
+      // Staggered UI entry
+      tl.from('.hero-badge-pill', {
+        y: 18,
         opacity: 0,
-        duration: 1,
-      });
-
-      tl.from(
-        '.hero-tag',
-        { y: 24, opacity: 0, duration: 0.55 },
-        '-=0.55'
-      )
+        duration: 0.5,
+      })
         .from(
-          '.hero-title-line',
-          { y: 50, opacity: 0, duration: 0.7, stagger: 0.12 },
-          '-=0.35'
-        )
-        .from(
-          '.hero-desc',
-          { y: 28, opacity: 0, duration: 0.55 },
-          '-=0.35'
-        )
-        .from(
-          '.hero-btn',
+          '.hero-heading-line',
           {
-            y: 24,
+            y: 35,
+            opacity: 0,
+            duration: 0.65,
+            stagger: 0.1,
+          },
+          '-=0.3'
+        )
+        .from(
+          '.hero-subtext',
+          {
+            y: 18,
             opacity: 0,
             duration: 0.5,
-            stagger: 0.1,
-            clearProps: 'all',
+          },
+          '-=0.35'
+        )
+        .from(
+          '.hero-cta-group',
+          {
+            y: 20,
+            opacity: 0,
+            duration: 0.45,
+            stagger: 0.08,
           },
           '-=0.25'
         )
         .from(
-          '.hero-badge',
-          { scale: 0.8, opacity: 0, duration: 0.5 },
-          '-=0.35'
+          '.hero-feature-item',
+          {
+            y: 12,
+            opacity: 0,
+            duration: 0.4,
+            stagger: 0.06,
+          },
+          '-=0.2'
         );
-
-      gsap.to('.hero-badge', {
-        y: -8,
-        duration: 2.4,
-        repeat: -1,
-        yoyo: true,
-        ease: 'sine.inOut',
-      });
-    }, container);
-
-    return () => ctx.revert();
-  }, { scope: container });
+    },
+    { scope: container }
+  );
 
   return (
     <section
       ref={container}
-      className="relative w-full h-[480px] md:h-[580px] flex items-center overflow-hidden bg-white"
+      className="relative w-full min-h-[480px] md:min-h-[540px] lg:min-h-[580px] flex items-center overflow-hidden bg-[#0c1a11]"
     >
-      <div className="absolute inset-0 hero-image will-change-transform">
+      {/* 1. Cinematic Background Image */}
+      <div className="absolute inset-0 hero-bg-img will-change-transform z-0">
         <Image
-          src="https://images.unsplash.com/photo-1585320806297-9794b3e4eeae?w=1800&q=85"
-          alt="Luxury landscape design Dubai"
+          src="/bg01.jpg" // Note: Put your file in `public/bg01.jpg` (or change to "/b01.jpg")
+          alt="Luxury Dubai Villa Landscape Architecture by The Maple Landscaping"
           fill
           sizes="100vw"
           className="object-cover object-center"
@@ -88,45 +97,50 @@ export default function HeroSection() {
         />
       </div>
 
-      <div className="absolute inset-0 bg-gradient-to-l from-black/25 via-transparent to-transparent pointer-events-none" />
+      {/* 2. Layered Contrast Gradients */}
+      <div className="absolute inset-0 bg-gradient-to-r from-[#0c1a11]/90 via-[#0c1a11]/70 to-black/30 pointer-events-none z-[1] w-full md:w-[75%] lg:w-[65%]" />
+      <div className="absolute inset-0 bg-gradient-to-t from-[#0c1a11]/60 via-transparent to-black/20 pointer-events-none z-[1]" />
 
-      <div className="hero-gradient absolute inset-y-0 left-0 w-full md:w-[68%] bg-gradient-to-r from-white via-white/95 to-transparent pointer-events-none" />
-
-      <div className="relative z-10 px-8 sm:px-12 lg:px-20 xl:px-28 w-full">
-        <div className="max-w-xl">
-          <div className="hero-badge inline-flex items-center gap-1.5 bg-primary/10 text-primary text-[10px] font-bold uppercase tracking-widest px-3 py-1.5 rounded-full mb-5 border border-primary/15">
-            <Sparkles size={12} className="text-accent" />
-            Dubai&apos;s Trusted Landscape Partner
+      {/* 3. Hero Content Container */}
+      <div className="relative z-10 px-8 sm:px-12 lg:px-20 xl:px-28 w-full py-8 md:py-12">
+        <div className="max-w-3xl">
+          {/* Top Pill Badge */}
+          <div className="hero-badge-pill inline-flex items-center gap-2 bg-white/10 hover:bg-white/15 backdrop-blur-md text-emerald-300 text-[10px] sm:text-[11px] font-bold tracking-[0.2em] uppercase px-3.5 py-1 rounded-full mb-3.5 border border-white/20 shadow-md">
+            <Sparkles size={12} className="text-[#e2b764]" />
+            <span>THE MAPLE LANDSCAPING • DUBAI</span>
           </div>
 
-          <p className="hero-tag text-primary text-xs font-bold uppercase tracking-[0.2em] mb-3">
-            Landscape Design & Maintenance in UAE
-          </p>
-
-          <h1 className="font-serif-elegant text-4xl md:text-5xl lg:text-[3.35rem] font-bold text-darkText leading-[1.12] mb-5">
-            <span className="hero-title-line block">Transform Your</span>
-            <span className="hero-title-line block">
-              Outdoor Space
-              <span className="text-primary">.</span>
+          {/* Main Headline */}
+          <h1
+            className="text-white text-3xl sm:text-4xl lg:text-[3.25rem] font-bold leading-[1.1] tracking-tight mb-4"
+            style={{ fontFamily: 'var(--font-playfair), Georgia, serif' }}
+          >
+            <span className="hero-heading-line block text-white/95">
+              Bespoke Landscape
+            </span>
+            <span className="hero-heading-line block text-transparent bg-clip-text bg-gradient-to-r from-emerald-200 via-green-300 to-emerald-400">
+              Design & Architecture.
             </span>
           </h1>
 
-          <p className="hero-desc text-sm md:text-[15px] text-gray-600 mb-8 max-w-md leading-relaxed">
-            We design, build and maintain exceptional landscapes that elevate your
-            lifestyle and add lasting value — for villas, hotels and commercial
-            properties across Dubai.
+          {/* Sub-headline Description */}
+          <p className="hero-subtext text-gray-300 text-xs sm:text-sm md:text-[15px] leading-relaxed mb-6 max-w-xl font-light">
+            Transforming luxury villas, commercial spaces, and outdoor estates
+            across Dubai. From custom swimming pools and pergolas to lush living
+            gardens — designed, built, and maintained to perfection.
           </p>
 
-          <div className="flex flex-wrap items-center gap-3">
+          {/* Action CTAs */}
+          <div className="hero-cta-group flex flex-wrap items-center gap-3 mb-6">
             <Link
               href="/contact"
-              className="hero-btn group inline-flex items-center gap-2 bg-primary hover:bg-primary-dark text-white text-xs font-bold tracking-wider px-6 py-3.5 rounded-md transition shadow-md hover:shadow-lg"
+              className="group relative inline-flex items-center gap-2 bg-[#2d5a32] hover:bg-[#234727] text-white text-xs sm:text-[13px] font-bold tracking-wider px-6 py-3 rounded-lg transition-all duration-300 shadow-lg shadow-green-950/40 hover:-translate-y-0.5 border border-emerald-500/30"
             >
-              <Leaf size={15} />
-              GET FREE QUOTE
+              <Trees size={15} className="text-emerald-300" />
+              <span>BOOK FREE SITE VISIT</span>
               <ArrowRight
                 size={14}
-                className="opacity-0 -ml-2 group-hover:opacity-100 group-hover:ml-0 transition-all"
+                className="transition-transform group-hover:translate-x-1"
               />
             </Link>
 
@@ -134,34 +148,35 @@ export default function HeroSection() {
               href="https://wa.me/971586453671"
               target="_blank"
               rel="noopener noreferrer"
-              className="hero-btn inline-flex items-center gap-2 bg-accent hover:bg-accent-dark text-darkText text-xs font-bold tracking-wider px-6 py-3.5 rounded-md transition shadow-md"
+              className="inline-flex items-center gap-2 bg-[#25D366] hover:bg-[#20ba59] text-white text-xs sm:text-[13px] font-bold tracking-wider px-5 py-3 rounded-lg transition-all duration-300 shadow-md shadow-emerald-950/30 hover:-translate-y-0.5"
             >
               <MessageCircle size={15} />
-              WHATSAPP NOW
+              <span>WHATSAPP NOW</span>
             </a>
 
             <Link
               href="/services"
-              className="hero-btn inline-flex items-center gap-2 bg-white/90 hover:bg-white text-darkText border border-gray-200 hover:border-primary/40 text-xs font-bold tracking-wider px-5 py-3.5 rounded-md transition shadow-sm backdrop-blur-sm"
+              className="inline-flex items-center gap-2 text-white/90 hover:text-white bg-white/5 hover:bg-white/10 backdrop-blur-md border border-white/20 text-xs sm:text-[13px] font-semibold tracking-wider px-5 py-3 rounded-lg transition-all duration-300 hover:border-emerald-400/50"
             >
-              Explore Our Projects
-              <ArrowRight size={14} />
+              <span>View Portfolio</span>
+              <Compass size={14} className="text-emerald-400" />
             </Link>
           </div>
 
-          <div className="hero-btn mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] text-gray-500 font-medium">
-            <span className="flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-primary" />
-              Free Site Visit
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-primary" />
-              24/7 Support
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-primary" />
-              Dubai-Wide Service
-            </span>
+          {/* Trust Highlights Strip */}
+          <div className="pt-4 border-t border-white/10 flex flex-wrap items-center gap-x-6 gap-y-2">
+            <div className="hero-feature-item flex items-center gap-1.5 text-xs text-gray-300">
+              <CheckCircle2 size={15} className="text-emerald-400 flex-shrink-0" />
+              <span>Free 3D Design & Consultation</span>
+            </div>
+            <div className="hero-feature-item flex items-center gap-1.5 text-xs text-gray-300">
+              <ShieldCheck size={15} className="text-emerald-400 flex-shrink-0" />
+              <span>Dubai Municipality Approved</span>
+            </div>
+            <div className="hero-feature-item flex items-center gap-1.5 text-xs text-gray-300">
+              <Trees size={15} className="text-emerald-400 flex-shrink-0" />
+              <span>All UAE Prime Locations</span>
+            </div>
           </div>
         </div>
       </div>
