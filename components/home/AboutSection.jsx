@@ -6,159 +6,136 @@ import Link from 'next/link';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
-import { CheckCircle2, ArrowRight, Award, Sparkles } from 'lucide-react';
+import { Check, ArrowRight, Leaf } from 'lucide-react';
 
 gsap.registerPlugin(ScrollTrigger);
 
-const features = [
-  'Climate-Smart & Native UAE Plants',
-  'Turnkey Villa & Commercial Solutions',
-  '3D Landscape Design & Visualization',
-  'Dedicated Maintenance & Aftercare Support',
+const keyPoints = [
+  'Custom garden design & 3D visualization',
+  'Turnkey villa landscaping & outdoor living spaces',
+  'Smart, water-efficient irrigation systems',
+  'Year-round garden maintenance & plant care',
 ];
 
 export default function AboutSection() {
-  const containerRef = useRef(null);
+  const sectionRef = useRef(null);
 
-  useGSAP(() => {
-    const ctx = gsap.context(() => {
+  useGSAP(
+    () => {
       const tl = gsap.timeline({
         scrollTrigger: {
-          trigger: containerRef.current,
-          start: 'top 75%',
+          trigger: sectionRef.current,
+          start: 'top 80%',
           toggleActions: 'play none none reverse',
         },
+        defaults: { ease: 'power2.out' },
       });
 
-      tl.from('.about-img-box', {
-        x: -50,
+      tl.from('.about-img', {
         opacity: 0,
-        duration: 0.9,
-        ease: 'power3.out',
-      })
-        .from(
-          '.about-img-inner',
-          { scale: 1.15, duration: 1.2, ease: 'power2.out' },
-          '-=0.9'
-        )
-        .from(
-          '.about-stat-card',
-          { scale: 0.7, opacity: 0, y: 20, duration: 0.5, ease: 'back.out(1.7)' },
-          '-=0.5'
-        )
-        .from('.about-tag', { y: 20, opacity: 0, duration: 0.4 }, '-=0.4')
-        .from('.about-heading', { y: 25, opacity: 0, duration: 0.5 }, '-=0.3')
-        .from('.about-p', { y: 20, opacity: 0, duration: 0.5, stagger: 0.1 }, '-=0.3')
-        .from('.about-feature-item', { y: 15, opacity: 0, duration: 0.4, stagger: 0.08 }, '-=0.2')
-        .from('.about-cta', { y: 20, opacity: 0, duration: 0.4, clearProps: 'all' }, '-=0.2');
-
-      gsap.to('.about-stat-card', {
-        y: -6,
-        duration: 2.2,
-        repeat: -1,
-        yoyo: true,
-        ease: 'sine.inOut',
-      });
-    }, containerRef);
-
-    return () => ctx.revert();
-  }, { scope: containerRef });
+        y: 30,
+        duration: 0.8,
+      }).from(
+        '.about-content > *',
+        {
+          opacity: 0,
+          y: 20,
+          duration: 0.5,
+          stagger: 0.1,
+        },
+        '-=0.5'
+      );
+    },
+    { scope: sectionRef }
+  );
 
   return (
     <section
-      ref={containerRef}
-      className="relative py-16 md:py-24 bg-gradient-to-b from-gray-50 via-white to-gray-50 overflow-hidden"
+      ref={sectionRef}
+      className="py-16 md:py-24 bg-white text-stone-800"
     >
-      <div className="absolute -top-24 -left-24 w-96 h-96 bg-primary/5 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-24 -right-24 w-96 h-96 bg-accent/10 rounded-full blur-3xl pointer-events-none" />
-
-      <div className="px-8 sm:px-12 lg:px-20 xl:px-28 relative z-10">
-        <div className="grid lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+      <div className="px-6 sm:px-10 lg:px-16 xl:px-24 max-w-7xl mx-auto">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
           
-          <div className="lg:col-span-6 relative">
-            <div className="about-img-box relative w-full h-[300px] sm:h-[360px] md:h-[400px] rounded-2xl overflow-hidden shadow-2xl border border-gray-100">
-              <div className="about-img-inner relative w-full h-full">
-                <Image
-                  src="https://images.unsplash.com/photo-1558904541-efa843a96f01?w=1200&q=85"
-                  alt="Best Landscape Designer in Dubai"
-                  fill
-                  sizes="(max-width: 1024px) 100vw, 50vw"
-                  className="object-cover"
-                  priority
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
-              </div>
-            </div>
-
-            <div className="about-stat-card absolute -bottom-6 -right-2 sm:right-6 bg-white p-4 sm:p-5 rounded-2xl shadow-xl border border-gray-100 flex items-center gap-4 max-w-[240px]">
-              <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                <Award size={26} className="text-primary" />
-              </div>
-              <div>
-                <p className="text-xl font-bold font-serif-elegant text-darkText leading-none">
-                  10+ Years
-                </p>
-                <p className="text-[11px] text-gray-500 font-medium mt-1 leading-tight">
-                  Excellence in Dubai Landscaping
-                </p>
-              </div>
+          {/* Garden Image (Using /bg04.jpg from public folder) */}
+          <div className="lg:col-span-6">
+            <div className="about-img relative w-full h-[340px] sm:h-[420px] md:h-[480px] rounded-2xl overflow-hidden shadow-lg border border-stone-100">
+              <Image
+                src="/bg04.jpg"
+                alt="Beautiful Lush Villa Garden by The Maple Landscaping"
+                fill
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                className="object-cover object-center"
+                priority
+              />
             </div>
           </div>
 
-          <div className="lg:col-span-6">
-            <div className="about-tag inline-flex items-center gap-1.5 bg-primary/10 text-primary text-[10px] font-bold uppercase tracking-widest px-3 py-1.5 rounded-full mb-4 border border-primary/15">
-              <Sparkles size={12} className="text-accent" />
-              About Royal Plantscape
+          {/* Clean & Decent Content */}
+          <div className="about-content lg:col-span-6 flex flex-col justify-center">
+            
+            {/* Small Label */}
+            <div className="inline-flex items-center gap-1.5 text-[#2d5a32] text-xs font-semibold tracking-widest uppercase mb-3">
+              <Leaf size={14} />
+              <span>About Our Company</span>
             </div>
 
-            <h2 className="about-heading font-serif-elegant text-3xl md:text-4xl lg:text-4xl font-bold text-darkText leading-tight mb-5">
-              Best Landscape Designer in <span className="text-primary">Dubai, UAE</span>
+            {/* Heading */}
+            <h2
+              className="text-2xl sm:text-3xl md:text-4xl font-bold text-stone-900 leading-snug tracking-tight mb-4"
+              style={{ fontFamily: 'var(--font-playfair), Georgia, serif' }}
+            >
+              Creating Beautiful, Sustainable Gardens in Dubai.
             </h2>
 
-            <p className="about-p text-sm text-gray-600 mb-4 leading-relaxed">
-              Looking for a trusted landscape designer in Dubai? Royal Plantscape creates elegant,
-              climate-smart outdoor spaces for villas, townhouses, hotels, offices, and commercial
-              properties across the Emirates.
-            </p>
-            <p className="about-p text-sm text-gray-600 mb-6 leading-relaxed">
-              Whether you need a luxury villa garden, poolside landscape, balcony greenery, or complete
-              landscape renovation, Royal Plantscape brings plants, structure, and detail together with
-              unmatched professional care.
+            {/* Description */}
+            <p className="text-stone-600 text-sm sm:text-base leading-relaxed mb-4">
+              At <strong className="text-stone-800 font-semibold">The Maple Landscaping</strong>, 
+              we turn ordinary outdoor areas into lush, inviting gardens. We design, 
+              build, and care for green spaces tailored specifically to thrive in the UAE climate.
             </p>
 
-            <div className="grid sm:grid-cols-2 gap-3 mb-8">
-              {features.map((item, idx) => (
-                <div
-                  key={idx}
-                  className="about-feature-item flex items-center gap-2.5 text-xs font-semibold text-darkText"
-                >
-                  <CheckCircle2 size={16} className="text-primary shrink-0" />
-                  <span>{item}</span>
+            <p className="text-stone-600 text-sm sm:text-base leading-relaxed mb-6">
+              Whether you want a serene villa garden, a complete backyard makeover, or 
+              reliable seasonal maintenance, our experienced team delivers quality 
+              craftsmanship from start to finish.
+            </p>
+
+            {/* Simple Checklist */}
+            <div className="space-y-2.5 mb-8">
+              {keyPoints.map((point, index) => (
+                <div key={index} className="flex items-center gap-3">
+                  <div className="w-5 h-5 rounded-full bg-[#2d5a32]/10 text-[#2d5a32] flex items-center justify-center shrink-0">
+                    <Check size={12} strokeWidth={2.5} />
+                  </div>
+                  <span className="text-xs sm:text-sm font-medium text-stone-700">
+                    {point}
+                  </span>
                 </div>
               ))}
             </div>
 
-            <div className="about-cta flex flex-wrap items-center gap-4">
+            {/* Action Buttons */}
+            <div className="flex flex-wrap items-center gap-4">
               <Link
                 href="/contact"
-                className="group inline-flex items-center gap-2 bg-primary hover:bg-primary-dark text-white text-xs font-bold tracking-wider px-6 py-3.5 rounded-md transition shadow-md hover:shadow-lg"
+                className="inline-flex items-center gap-2 bg-[#2d5a32] hover:bg-[#234727] text-white text-xs sm:text-sm font-semibold tracking-wider px-6 py-3 rounded-lg transition-all shadow-sm"
               >
-                <span>BOOK A SITE VISIT</span>
-                <ArrowRight
-                  size={14}
-                  className="transition-transform group-hover:translate-x-1"
-                />
+                <span>GET A FREE CONSULTATION</span>
+                <ArrowRight size={15} />
               </Link>
 
               <Link
-                href="/about"
-                className="inline-flex items-center gap-2 text-xs font-bold tracking-wider text-darkText hover:text-primary transition py-2 px-1"
+                href="/services"
+                className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-stone-700 hover:text-[#2d5a32] transition py-3 px-2"
               >
-                <span>Learn More About Us</span>
+                <span>Explore Services</span>
                 <ArrowRight size={14} />
               </Link>
             </div>
+
           </div>
+
         </div>
       </div>
     </section>
