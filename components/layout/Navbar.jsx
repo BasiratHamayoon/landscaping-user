@@ -1,8 +1,9 @@
+// components/layout/Navbar.jsx
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   Phone,
   Truck,
@@ -18,20 +19,30 @@ import {
 } from 'lucide-react';
 import { useSelector, useDispatch } from 'react-redux';
 import { selectCartCount, showCart } from '@/redux/actions/cartActions';
+import { fetchProducts, filterByCategory, filterBySubCategory } from '@/redux/actions/productActions';
+import { fetchServices } from '@/redux/actions/serviceActions';
 import { navMenus } from '@/lib/navData';
 import SearchModal from '@/components/SearchModal';
 import MapleLogo from '@/components/MapleLogo';
 
 const toSlug = (text) =>
-  text
+  String(text || '')
     .toLowerCase()
+    .trim()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 
 export default function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
   const dispatch = useDispatch();
+
   const cartCount = useSelector(selectCartCount);
+  const { categories = [], subCategoriesMap = {}, isLoaded: productsLoaded, loading: productsLoading } =
+    useSelector((state) => state.products || {});
+  const { services = [], isLoaded: servicesLoaded, loading: servicesLoading } =
+    useSelector((state) => state.services || {});
+
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState(null);
@@ -39,9 +50,20 @@ export default function Navbar() {
   const [mobileSubmenu, setMobileSubmenu] = useState(null);
   const [searchOpen, setSearchOpen] = useState(false);
 
-  const productsMenu = navMenus.products;
-  const servicesMenu = navMenus.services;
-  const areasMenu = navMenus.areaWeServe;
+  // SINGLE-RUN MOUNT GUARD: Prevents infinite fetch loop
+  const hasFetchedRef = useRef(false);
+
+  useEffect(() => {
+    if (!hasFetchedRef.current) {
+      hasFetchedRef.current = true;
+      if (!productsLoaded && !productsLoading) {
+        dispatch(fetchProducts());
+      }
+      if (!servicesLoaded && !servicesLoading) {
+        dispatch(fetchServices());
+      }
+    }
+  }, [dispatch, productsLoaded, productsLoading, servicesLoaded, servicesLoading]);
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 10);
@@ -65,9 +87,61 @@ export default function Navbar() {
     href === '/' ? pathname === '/' : pathname.startsWith(href);
 
   const navLinkClass = (active) =>
-    `block px-3 py-2 text-[13px] font-medium tracking-wide transition-colors ${
-      active ? 'text-primary' : 'text-darkText hover:text-primary'
+    `block px-3 py-2 text-[13px] font-semibold tracking-wide transition-colors uppercase ${
+      active ? 'text-emerald-800' : 'text-slate-700 hover:text-emerald-800'
     }`;
+
+  // ================= DYNAMIC PRODUCTS MENU =================
+  const dynamicProductsMenu = useMemo(() => {
+    if (categories.length > 0) {
+      return {
+        label: 'PRODUCTS',
+        href: '/products',
+        categories: categories.map((cat) => ({
+          name: cat,
+          slug: toSlug(cat),
+          subItems: (subCategoriesMap[cat] || []).map((sub) => ({
+            name: sub,
+            slug: toSlug(sub),
+          })),
+        })),
+      };
+    }
+    return navMenus.products;
+  }, [categories, subCategoriesMap]);
+
+  // ================= DYNAMIC SERVICES MENU =================
+  const dynamicServicesMenu = useMemo(() => {
+    if (services.length > 0) {
+      return {
+        label: 'SERVICES',
+        href: '/services',
+        categories: services.map((srv) => ({
+          name: srv.title || srv.name,
+          slug: srv.slug || toSlug(srv.title || srv.name),
+          subItems: [],
+        })),
+      };
+    }
+    return navMenus.services;
+  }, [services]);
+
+  const areasMenu = navMenus.areaWeServe;
+
+  const handleCategoryClick = (e, catName) => {
+    e.preventDefault();
+    dispatch(filterByCategory(catName));
+    closeDropdown();
+    router.push(`/products?category=${toSlug(catName)}`);
+  };
+
+  const handleSubCategoryClick = (e, catName, subName) => {
+    e.preventDefault();
+    dispatch(filterByCategory(catName));
+    dispatch(filterBySubCategory(subName));
+    closeDropdown();
+    router.push(`/products?category=${toSlug(catName)}&subCategory=${toSlug(subName)}`);
+  };
 
   const renderCategoryDropdown = (menu, key, basePath) => (
     <div
@@ -81,9 +155,20 @@ export default function Navbar() {
 
       {activeDropdown === key && (
         <div className="absolute top-full left-0 pt-2 z-50">
-          <div className="bg-white rounded-xl shadow-2xl border border-gray-100 py-2 w-[250px]">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 py-2.5 w-[270px]">
+            <div className="px-4 py-1.5 mb-1 border-b border-slate-100 flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800">
+                Live Directory
+              </span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 font-bold">
+                {menu.categories.length}
+              </span>
+            </div>
+
             {menu.categories.map((cat) => {
               const hasSub = cat.subItems && cat.subItems.length > 0;
+              const isCatActive = activeCategory === cat.slug;
+
               return (
                 <div
                   key={cat.slug}
@@ -91,34 +176,45 @@ export default function Navbar() {
                   onMouseEnter={() => setActiveCategory(cat.slug)}
                   onMouseLeave={() => setActiveCategory(null)}
                 >
-                  <Link
-                    href={`${basePath}/${cat.slug}`}
-                    className={`flex items-center justify-between gap-3 px-4 py-2.5 text-sm transition-colors ${
-                      activeCategory === cat.slug
-                        ? 'bg-primary/5 text-primary'
-                        : 'text-darkText hover:bg-primary/5 hover:text-primary'
+                  <button
+                    onClick={(e) =>
+                      key === 'products'
+                        ? handleCategoryClick(e, cat.name)
+                        : router.push(`${basePath}/${cat.slug}`)
+                    }
+                    className={`w-full flex items-center justify-between gap-3 px-4 py-2.5 text-xs font-semibold tracking-wide transition-colors text-left ${
+                      isCatActive
+                        ? 'bg-emerald-50 text-emerald-900 font-bold'
+                        : 'text-slate-700 hover:bg-emerald-50/60 hover:text-emerald-900'
                     }`}
                   >
                     <span>{cat.name}</span>
                     {hasSub && (
                       <ChevronRight
-                        size={14}
-                        className="text-gray-400 flex-shrink-0"
+                        size={13}
+                        className={`transition-transform flex-shrink-0 ${
+                          isCatActive ? 'text-emerald-800 translate-x-0.5' : 'text-slate-400'
+                        }`}
                       />
                     )}
-                  </Link>
+                  </button>
 
-                  {hasSub && activeCategory === cat.slug && (
+                  {hasSub && isCatActive && (
                     <div className="absolute left-full top-0 pl-2">
-                      <div className="bg-white rounded-xl shadow-2xl border border-gray-100 py-2 w-[270px] max-h-[70vh] overflow-y-auto">
+                      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 py-2.5 w-[280px] max-h-[75vh] overflow-y-auto">
+                        <div className="px-4 py-1.5 mb-1 border-b border-slate-100">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                            {cat.name} Types
+                          </span>
+                        </div>
                         {cat.subItems.map((sub) => (
-                          <Link
+                          <button
                             key={sub.slug}
-                            href={`${basePath}/${cat.slug}/${sub.slug}`}
-                            className="block px-4 py-2 text-sm text-darkText hover:bg-primary/5 hover:text-primary transition-colors"
+                            onClick={(e) => handleSubCategoryClick(e, cat.name, sub.name)}
+                            className="w-full text-left block px-4 py-2 text-xs font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-900 transition-colors"
                           >
                             {sub.name}
-                          </Link>
+                          </button>
                         ))}
                       </div>
                     </div>
@@ -126,6 +222,16 @@ export default function Navbar() {
                 </div>
               );
             })}
+
+            <div className="pt-2 mt-1 border-t border-slate-100 px-3">
+              <Link
+                href={menu.href}
+                className="flex items-center justify-between px-3 py-1.5 rounded-lg text-[11px] font-bold text-emerald-800 hover:bg-emerald-50 transition"
+              >
+                <span>View Full Catalog</span>
+                <ArrowRight size={12} />
+              </Link>
+            </div>
           </div>
         </div>
       )}
@@ -133,48 +239,55 @@ export default function Navbar() {
   );
 
   const renderMobileCategoryMenu = (menu, key, basePath) => (
-    <div className="border-b border-gray-100">
-      <div className="flex items-center">
+    <div className="border-b border-slate-100">
+      <div className="flex items-center justify-between">
         <Link
           href={menu.href}
-          className="flex-1 py-3 text-sm font-medium text-darkText"
+          className="flex-1 py-3 text-xs font-bold uppercase tracking-wider text-slate-900"
         >
           {menu.label}
         </Link>
         <button
-          onClick={() =>
-            setMobileSubmenu(mobileSubmenu === key ? null : key)
-          }
-          className="p-3"
+          onClick={() => setMobileSubmenu(mobileSubmenu === key ? null : key)}
+          className="p-3 text-slate-500"
         >
           <ChevronDown
             size={16}
-            className={`transition-transform ${
-              mobileSubmenu === key ? 'rotate-180' : ''
-            }`}
+            className={`transition-transform ${mobileSubmenu === key ? 'rotate-180' : ''}`}
           />
         </button>
       </div>
       {mobileSubmenu === key && (
         <div className="pl-4 pb-3 space-y-1">
           {menu.categories.map((cat) => (
-            <div key={cat.slug}>
-              <Link
-                href={`${basePath}/${cat.slug}`}
-                className="block py-2 text-sm text-gray-700 hover:text-primary"
+            <div key={cat.slug} className="space-y-1">
+              <button
+                onClick={(e) => {
+                  if (key === 'products') {
+                    handleCategoryClick(e, cat.name);
+                    setMobileOpen(false);
+                  } else {
+                    router.push(`${basePath}/${cat.slug}`);
+                    setMobileOpen(false);
+                  }
+                }}
+                className="w-full text-left py-1.5 text-xs font-semibold text-slate-800 hover:text-emerald-800 flex items-center justify-between"
               >
-                {cat.name}
-              </Link>
+                <span>{cat.name}</span>
+              </button>
               {cat.subItems && cat.subItems.length > 0 && (
-                <div className="pl-4 space-y-0.5">
+                <div className="pl-3 space-y-1 border-l-2 border-emerald-100 ml-1">
                   {cat.subItems.map((sub) => (
-                    <Link
+                    <button
                       key={sub.slug}
-                      href={`${basePath}/${cat.slug}/${sub.slug}`}
-                      className="block py-1.5 text-xs text-gray-500 hover:text-primary"
+                      onClick={(e) => {
+                        handleSubCategoryClick(e, cat.name, sub.name);
+                        setMobileOpen(false);
+                      }}
+                      className="w-full text-left block py-1 text-[11px] text-slate-600 hover:text-emerald-800"
                     >
                       {sub.name}
-                    </Link>
+                    </button>
                   ))}
                 </div>
               )}
@@ -187,12 +300,11 @@ export default function Navbar() {
 
   return (
     <header className="w-full sticky top-0 z-[999]">
-      {/* Top Banner */}
       <div className="bg-[#1b3d24] text-white text-xs py-1.5 px-8 sm:px-12 lg:px-20 xl:px-28">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4 sm:gap-6">
             <a
-              href="tel:+971501234567"
+              href="tel:+971586453671"
               className="flex items-center gap-1.5 hover:text-white/80 transition-colors"
             >
               <Phone size={11} />
@@ -200,7 +312,7 @@ export default function Navbar() {
             </a>
             <span className="hidden md:flex items-center gap-1.5">
               <Truck size={11} />
-              Free Delivery & Consultation on Orders Above AED 200
+              Free Specimen Acclimatization & Consultation in Dubai & Abu Dhabi
             </span>
           </div>
           <a
@@ -213,65 +325,57 @@ export default function Navbar() {
         </div>
       </div>
 
-      {/* Main Navbar */}
       <nav
         className={`bg-white px-8 sm:px-12 lg:px-20 xl:px-28 transition-shadow duration-300 ${
           scrolled ? 'shadow-lg' : 'shadow-sm'
         }`}
       >
         <div className="flex items-center justify-between h-16 md:h-[76px]">
-          {/* Brand Logo */}
           <MapleLogo variant="horizontal" />
 
-          {/* Desktop Navigation Links */}
           <div className="hidden lg:flex items-center gap-1">
             <Link href="/" className={navLinkClass(isActive('/'))}>
               HOME
             </Link>
 
-            {renderCategoryDropdown(productsMenu, 'products', '/products')}
-            {renderCategoryDropdown(servicesMenu, 'services', '/services')}
+            {renderCategoryDropdown(dynamicProductsMenu, 'products', '/products')}
+            {renderCategoryDropdown(dynamicServicesMenu, 'services', '/services')}
 
             <div
               className="relative"
               onMouseEnter={() => setActiveDropdown('areas')}
               onMouseLeave={closeDropdown}
             >
-              <Link
-                href={areasMenu.href}
-                className={navLinkClass(isActive(areasMenu.href))}
-              >
+              <Link href={areasMenu.href} className={navLinkClass(isActive(areasMenu.href))}>
                 {areasMenu.label}
               </Link>
 
               {activeDropdown === 'areas' && (
                 <div className="absolute top-full left-1/2 -translate-x-1/2 pt-2 z-50">
-                  <div className="bg-white rounded-xl shadow-2xl border border-gray-100 w-[480px] overflow-hidden">
-                    <div className="px-5 py-3 border-b border-gray-100 bg-primary/5">
-                      <p className="text-[11px] font-bold text-primary uppercase tracking-wider">
-                        Areas We Serve in Dubai
+                  <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 w-[480px] overflow-hidden">
+                    <div className="px-5 py-3 border-b border-slate-100 bg-emerald-50/60 flex items-center justify-between">
+                      <p className="text-[11px] font-bold text-emerald-900 uppercase tracking-wider">
+                        Areas We Serve Across Dubai & Abu Dhabi
                       </p>
+                      <MapPin size={13} className="text-emerald-800" />
                     </div>
                     <div className="grid grid-cols-2 gap-x-2 p-3">
                       {areasMenu.items.map((area) => (
                         <Link
                           key={area}
                           href={`/area-we-serve/${toSlug(area)}`}
-                          className="flex items-center gap-2 px-3 py-2 rounded-lg text-[13px] text-darkText whitespace-nowrap hover:bg-primary/5 hover:text-primary transition-colors"
+                          className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 whitespace-nowrap hover:bg-emerald-50 hover:text-emerald-900 transition-colors"
                         >
-                          <MapPin
-                            size={12}
-                            className="text-primary flex-shrink-0"
-                          />
+                          <MapPin size={12} className="text-emerald-700 flex-shrink-0" />
                           {area}
                         </Link>
                       ))}
                     </div>
                     <Link
                       href={areasMenu.href}
-                      className="flex items-center justify-center gap-1.5 px-5 py-3 border-t border-gray-100 text-xs font-semibold text-primary uppercase tracking-wider hover:bg-primary/5 transition-colors"
+                      className="flex items-center justify-center gap-1.5 px-5 py-3 border-t border-slate-100 text-xs font-bold text-emerald-800 uppercase tracking-wider hover:bg-emerald-50 transition-colors"
                     >
-                      View All Areas
+                      View All Service Locations
                       <ArrowRight size={13} />
                     </Link>
                   </div>
@@ -279,31 +383,27 @@ export default function Navbar() {
               )}
             </div>
 
-            <Link
-              href="/contact"
-              className={navLinkClass(isActive('/contact'))}
-            >
+            <Link href="/contact" className={navLinkClass(isActive('/contact'))}>
               CONTACT US
             </Link>
           </div>
 
-          {/* Action Icons */}
           <div className="flex items-center gap-2">
             <button
               onClick={() => setSearchOpen(true)}
               aria-label="Search"
-              className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-gray-100 transition-colors text-darkText"
+              className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-slate-100 transition-colors text-slate-700"
             >
               <Search size={18} />
             </button>
             <button
               onClick={() => dispatch(showCart())}
               aria-label="Cart"
-              className="relative w-9 h-9 flex items-center justify-center rounded-full hover:bg-gray-100 transition-colors text-darkText"
+              className="relative w-9 h-9 flex items-center justify-center rounded-full hover:bg-slate-100 transition-colors text-slate-700"
             >
               <ShoppingCart size={18} />
               {cartCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] bg-primary text-white text-[9px] font-bold rounded-full flex items-center justify-center px-1">
+                <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] bg-emerald-800 text-white text-[9px] font-bold rounded-full flex items-center justify-center px-1">
                   {cartCount}
                 </span>
               )}
@@ -311,7 +411,7 @@ export default function Navbar() {
             <button
               onClick={() => setMobileOpen(!mobileOpen)}
               aria-label="Toggle menu"
-              className="lg:hidden w-9 h-9 flex items-center justify-center rounded-full hover:bg-gray-100 transition-colors text-darkText"
+              className="lg:hidden w-9 h-9 flex items-center justify-center rounded-full hover:bg-slate-100 transition-colors text-slate-700"
             >
               {mobileOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
@@ -319,41 +419,36 @@ export default function Navbar() {
         </div>
       </nav>
 
-      {/* Mobile Menu */}
       {mobileOpen && (
         <div className="lg:hidden fixed inset-0 top-[108px] bg-white z-[998] overflow-y-auto">
           <div className="px-6 py-4 space-y-1">
             <Link
               href="/"
-              className="block py-3 text-sm font-medium text-darkText border-b border-gray-100"
+              className="block py-3 text-xs font-bold uppercase tracking-wider text-slate-900 border-b border-slate-100"
             >
               HOME
             </Link>
 
-            {renderMobileCategoryMenu(productsMenu, 'products', '/products')}
-            {renderMobileCategoryMenu(servicesMenu, 'services', '/services')}
+            {renderMobileCategoryMenu(dynamicProductsMenu, 'products', '/products')}
+            {renderMobileCategoryMenu(dynamicServicesMenu, 'services', '/services')}
 
-            <div className="border-b border-gray-100">
-              <div className="flex items-center">
+            <div className="border-b border-slate-100">
+              <div className="flex items-center justify-between">
                 <Link
                   href={areasMenu.href}
-                  className="flex-1 py-3 text-sm font-medium text-darkText"
+                  className="flex-1 py-3 text-xs font-bold uppercase tracking-wider text-slate-900"
                 >
                   {areasMenu.label}
                 </Link>
                 <button
                   onClick={() =>
-                    setMobileSubmenu(
-                      mobileSubmenu === 'areas' ? null : 'areas'
-                    )
+                    setMobileSubmenu(mobileSubmenu === 'areas' ? null : 'areas')
                   }
-                  className="p-3"
+                  className="p-3 text-slate-500"
                 >
                   <ChevronDown
                     size={16}
-                    className={`transition-transform ${
-                      mobileSubmenu === 'areas' ? 'rotate-180' : ''
-                    }`}
+                    className={`transition-transform ${mobileSubmenu === 'areas' ? 'rotate-180' : ''}`}
                   />
                 </button>
               </div>
@@ -363,12 +458,9 @@ export default function Navbar() {
                     <Link
                       key={area}
                       href={`/area-we-serve/${toSlug(area)}`}
-                      className="flex items-center gap-1.5 py-2 text-xs text-gray-600 hover:text-primary"
+                      className="flex items-center gap-1.5 py-2 text-xs text-slate-600 hover:text-emerald-800"
                     >
-                      <MapPin
-                        size={11}
-                        className="text-primary flex-shrink-0"
-                      />
+                      <MapPin size={11} className="text-emerald-700 flex-shrink-0" />
                       {area}
                     </Link>
                   ))}
@@ -378,7 +470,7 @@ export default function Navbar() {
 
             <Link
               href="/contact"
-              className="block py-3 text-sm font-medium text-darkText border-b border-gray-100"
+              className="block py-3 text-xs font-bold uppercase tracking-wider text-slate-900 border-b border-slate-100"
             >
               CONTACT US
             </Link>
