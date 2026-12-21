@@ -5,7 +5,12 @@ import Image from 'next/image';
 import ServiceSidebar from './ServiceSidebar';
 import ServiceContactCard from './ServiceContactCard';
 
-export default function ServiceDetailView({ service, description, isSubService }) {
+export default function ServiceDetailView({
+  service,
+  description,
+  allServices = [],
+  isSubService,
+}) {
   const breadcrumbParent = isSubService
     ? { name: service.parentName, slug: service.parentSlug }
     : null;
@@ -19,6 +24,7 @@ export default function ServiceDetailView({ service, description, isSubService }
           fill
           className="object-cover"
           priority
+          sizes="100vw"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-black/20" />
         <div className="absolute inset-0 flex flex-col justify-end px-8 sm:px-12 lg:px-20 xl:px-28 pb-10">
@@ -29,7 +35,10 @@ export default function ServiceDetailView({ service, description, isSubService }
             {breadcrumbParent && (
               <>
                 <span>/</span>
-                <Link href={`/services/${breadcrumbParent.slug}`} className="hover:text-white transition-colors">
+                <Link
+                  href={`/services/${breadcrumbParent.slug}`}
+                  className="hover:text-white transition-colors"
+                >
                   {breadcrumbParent.name}
                 </Link>
               </>
@@ -51,7 +60,10 @@ export default function ServiceDetailView({ service, description, isSubService }
       <section className="px-8 sm:px-12 lg:px-20 xl:px-28 py-12 md:py-16 bg-white">
         <div className="flex items-start gap-8">
           <aside className="hidden lg:block w-72 shrink-0 sticky top-28 self-start">
-            <ServiceSidebar currentSlug={isSubService ? service.parentSlug : service.slug} />
+            <ServiceSidebar
+              currentSlug={isSubService ? service.parentSlug : service.slug}
+              services={allServices}
+            />
             <ServiceContactCard />
           </aside>
 
@@ -72,7 +84,7 @@ export default function ServiceDetailView({ service, description, isSubService }
                   What We Offer
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {service.subItems.map(sub => (
+                  {service.subItems.map((sub) => (
                     <Link
                       key={sub.slug}
                       href={`/services/${service.slug}/${sub.slug}`}
@@ -93,7 +105,7 @@ export default function ServiceDetailView({ service, description, isSubService }
               </div>
             )}
 
-            {description?.sections && (
+            {description?.sections?.length > 0 && (
               <div className="space-y-10 mb-12">
                 {description.sections.map((section, i) => (
                   <div key={i}>
@@ -113,8 +125,8 @@ export default function ServiceDetailView({ service, description, isSubService }
                 Ready to Start Your Project?
               </h2>
               <p className="text-gray-600 mb-6 max-w-lg mx-auto">
-                Contact Royal Plantscape today for a free consultation and personalized quote.
-                We\'ll bring your vision to life with expertise and passion.
+                Contact The Maple Landscaping today for a free consultation and personalized quote.
+                We&apos;ll bring your vision to life with expertise and passion.
               </p>
               <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
                 <Link
@@ -124,7 +136,7 @@ export default function ServiceDetailView({ service, description, isSubService }
                   Get Free Quote
                 </Link>
                 <a
-                  href="tel:+971501234567"
+                  href="tel:+971586453671"
                   className="px-8 py-3 border-2 border-emerald-600 text-emerald-700 font-semibold rounded-lg hover:bg-emerald-50 transition-colors"
                 >
                   Call Us Now

@@ -2,16 +2,19 @@
 import { createSlice } from '@reduxjs/toolkit';
 
 const initialState = {
-  services: [],
-  pillars: [],
+  serviceCategories: [],
+  services: [],          // Alias so both state.services and state.serviceCategories work
   categories: [],
-  selectedCategory: 'all',
-  searchQuery: '',
+  subServicesMap: {},
+  currentService: null,
+  currentDescription: null,
+  isSubService: false,
+  isLoaded: false,       // Prevents infinite re-fetching
   loading: false,
   error: null,
 };
 
-export const serviceSlice = createSlice({
+const serviceSlice = createSlice({
   name: 'services',
   initialState,
   reducers: {
@@ -20,57 +23,33 @@ export const serviceSlice = createSlice({
       state.error = null;
     },
     fetchServicesSuccess: (state, action) => {
-      state.services = action.payload || [];
+      const list = Array.isArray(action.payload) ? action.payload : [];
       state.loading = false;
-      state.error = null;
+      state.isLoaded = true;
+      state.serviceCategories = list;
+      state.services = list; // Both keys populated
+      state.categories = list.map((p) => p.title || p.name);
 
-      // Extract unique service categories
-      const cats = Array.from(
-        new Set(action.payload.map((s) => s.category).filter(Boolean))
-      );
-      state.categories = cats;
+      // Build quick lookup map for sub-services by slug and by name
+      const map = {};
+      list.forEach((pillar) => {
+        const subs = pillar.subItems || [];
+        const slug = pillar.slug;
+        const name = pillar.title || pillar.name;
+        if (slug) map[slug] = subs;
+        if (name) map[name] = subs;
+      });
+      state.subServicesMap = map;
     },
     fetchServicesFailure: (state, action) => {
       state.loading = false;
+      state.isLoaded = true;
       state.error = action.payload;
     },
-
-    fetchPillarsStart: (state) => {
-      state.loading = true;
-      state.error = null;
-    },
-    fetchPillarsSuccess: (state, action) => {
-      state.pillars = action.payload || [];
-      state.loading = false;
-      state.error = null;
-    },
-    fetchPillarsFailure: (state, action) => {
-      state.loading = false;
-      state.error = action.payload;
-    },
-
-    createServiceSuccess: (state, action) => {
-      state.services.unshift(action.payload);
-    },
-    updateServiceSuccess: (state, action) => {
-      const index = state.services.findIndex(
-        (s) => (s.id || s._id) === (action.payload.id || action.payload._id)
-      );
-      if (index !== -1) {
-        state.services[index] = action.payload;
-      }
-    },
-    deleteServiceSuccess: (state, action) => {
-      state.services = state.services.filter(
-        (s) => (s.id || s._id) !== action.payload
-      );
-    },
-
-    setSelectedCategory: (state, action) => {
-      state.selectedCategory = action.payload;
-    },
-    setSearchQuery: (state, action) => {
-      state.searchQuery = action.payload;
+    setCurrentDetail: (state, action) => {
+      state.currentService = action.payload?.service || null;
+      state.currentDescription = action.payload?.description || null;
+      state.isSubService = Boolean(action.payload?.isSubService);
     },
   },
 });
@@ -79,14 +58,7 @@ export const {
   fetchServicesStart,
   fetchServicesSuccess,
   fetchServicesFailure,
-  fetchPillarsStart,
-  fetchPillarsSuccess,
-  fetchPillarsFailure,
-  createServiceSuccess,
-  updateServiceSuccess,
-  deleteServiceSuccess,
-  setSelectedCategory,
-  setSearchQuery,
+  setCurrentDetail,
 } = serviceSlice.actions;
 
 export default serviceSlice.reducer;

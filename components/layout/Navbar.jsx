@@ -20,7 +20,7 @@ import {
 import { useSelector, useDispatch } from 'react-redux';
 import { selectCartCount, showCart } from '@/redux/actions/cartActions';
 import { fetchProducts, filterByCategory, filterBySubCategory } from '@/redux/actions/productActions';
-import { fetchServices } from '@/redux/actions/serviceActions';
+import { fetchAllServices } from '@/redux/actions/serviceActions';
 import { navMenus } from '@/lib/navData';
 import SearchModal from '@/components/SearchModal';
 import MapleLogo from '@/components/MapleLogo';
@@ -38,10 +38,25 @@ export default function Navbar() {
   const dispatch = useDispatch();
 
   const cartCount = useSelector(selectCartCount);
-  const { categories = [], subCategoriesMap = {}, isLoaded: productsLoaded, loading: productsLoading } =
-    useSelector((state) => state.products || {});
-  const { services = [], isLoaded: servicesLoaded, loading: servicesLoading } =
-    useSelector((state) => state.services || {});
+
+  // ================= 🛍️ PRODUCTS (live backend) =================
+  const {
+    categories: productCategories = [],
+    subCategoriesMap: productSubMap = {},
+    isLoaded: productsLoaded,
+    loading: productsLoading,
+  } = useSelector((state) => state.products || {});
+
+  // ================= 🌿 SERVICES (live backend) =================
+  // serviceSlice exposes: serviceCategories, subServicesMap, loading.
+  // Defensive fallbacks also support a slice variant keyed as `services`.
+  const servicesState = useSelector((state) => state.services || {});
+  const serviceCategories =
+    servicesState.serviceCategories || servicesState.services || [];
+  const subServicesMap = servicesState.subServicesMap || {};
+  const servicesLoading = Boolean(servicesState.loading);
+  const servicesLoaded =
+    Boolean(servicesState.isLoaded) || serviceCategories.length > 0;
 
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -50,20 +65,20 @@ export default function Navbar() {
   const [mobileSubmenu, setMobileSubmenu] = useState(null);
   const [searchOpen, setSearchOpen] = useState(false);
 
-  // SINGLE-RUN MOUNT GUARD: Prevents infinite fetch loop
+  // Single-run mount guard — prevents Redux fetch loops
   const hasFetchedRef = useRef(false);
 
-  useEffect(() => {
-    if (!hasFetchedRef.current) {
-      hasFetchedRef.current = true;
-      if (!productsLoaded && !productsLoading) {
-        dispatch(fetchProducts());
-      }
-      if (!servicesLoaded && !servicesLoading) {
-        dispatch(fetchServices());
-      }
+useEffect(() => {
+  if (!hasFetchedRef.current) {
+    hasFetchedRef.current = true;
+    if (!productsLoaded && !productsLoading) {
+      dispatch(fetchProducts());
     }
-  }, [dispatch, productsLoaded, productsLoading, servicesLoaded, servicesLoading]);
+    if (!servicesLoaded && !servicesLoading) {
+      dispatch(fetchAllServices()); // <-- calls fetchAllServices()
+    }
+  }
+}, [dispatch, productsLoaded, productsLoading, servicesLoaded, servicesLoading]);
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 10);
@@ -91,215 +106,196 @@ export default function Navbar() {
       active ? 'text-emerald-800' : 'text-slate-700 hover:text-emerald-800'
     }`;
 
-  // ================= DYNAMIC PRODUCTS MENU =================
-  const dynamicProductsMenu = useMemo(() => {
-    if (categories.length > 0) {
-      return {
-        label: 'PRODUCTS',
-        href: '/products',
-        categories: categories.map((cat) => ({
-          name: cat,
-          slug: toSlug(cat),
-          subItems: (subCategoriesMap[cat] || []).map((sub) => ({
-            name: sub,
-            slug: toSlug(sub),
-          })),
+  // ================= 🛍️ DYNAMIC PRODUCTS MENU (NO hardcoded fallback) =================
+  const dynamicProductsMenu = useMemo(
+    () => ({
+      label: 'PRODUCTS',
+      href: '/products',
+      categories: productCategories.map((cat) => ({
+        name: cat,
+        slug: toSlug(cat),
+        subItems: (productSubMap[cat] || []).map((sub) => ({
+          name: sub,
+          slug: toSlug(sub),
         })),
-      };
-    }
-    return navMenus.products;
-  }, [categories, subCategoriesMap]);
+      })),
+    }),
+    [productCategories, productSubMap]
+  );
 
-  // ================= DYNAMIC SERVICES MENU =================
-  const dynamicServicesMenu = useMemo(() => {
-    if (services.length > 0) {
-      return {
-        label: 'SERVICES',
-        href: '/services',
-        categories: services.map((srv) => ({
-          name: srv.title || srv.name,
-          slug: srv.slug || toSlug(srv.title || srv.name),
-          subItems: [],
-        })),
-      };
-    }
-    return navMenus.services;
-  }, [services]);
+  // ================= 🌿 DYNAMIC SERVICES MENU (GET /api/v1/services) =================
+  // serviceCategories = pillars; subItems resolved via subServicesMap (keyed by
+  // slug AND title) or the nested subItems already attached by the backend.
+  const dynamicServicesMenu = useMemo(
+    () => ({
+      label: 'SERVICES',
+      href: '/services',
+      categories: serviceCategories.map((srv) => {
+        const srvName = srv.title || srv.name;
+        const srvSlug = srv.slug || toSlug(srvName);
+        const liveSubs =
+          subServicesMap[srvSlug] ||
+          subServicesMap[srvName] ||
+          srv.subItems ||
+          [];
+
+        return {
+          name: srvName,
+          slug: srvSlug,
+          subItems: liveSubs
+            .map((sub) => {
+              const subName =
+                typeof sub === 'string' ? sub : sub.title || sub.name || '';
+              return {
+                name: subName,
+                slug:
+                  typeof sub === 'string'
+                    ? toSlug(sub)
+                    : sub.slug || toSlug(subName),
+              };
+            })
+            .filter((sub) => sub.name && sub.slug),
+        };
+      }),
+    }),
+    [serviceCategories, subServicesMap]
+  );
 
   const areasMenu = navMenus.areaWeServe;
 
-  const handleCategoryClick = (e, catName) => {
+  // Pillar click → /services/:serviceSlug (backend: GET /api/v1/services/:serviceSlug)
+  const handleCategoryClick = (e, key, cat) => {
     e.preventDefault();
-    dispatch(filterByCategory(catName));
     closeDropdown();
-    router.push(`/products?category=${toSlug(catName)}`);
+
+    if (key === 'products') {
+      dispatch(filterByCategory(cat.name));
+      router.push(`/products?category=${toSlug(cat.name)}`);
+    } else {
+      router.push(`/services/${cat.slug}`);
+    }
   };
 
-  const handleSubCategoryClick = (e, catName, subName) => {
+  // Package click → /services/:serviceSlug/:subServiceSlug
+  // (backend: GET /api/v1/services/:serviceSlug/:subServiceSlug)
+  const handleSubCategoryClick = (e, key, cat, sub) => {
     e.preventDefault();
-    dispatch(filterByCategory(catName));
-    dispatch(filterBySubCategory(subName));
     closeDropdown();
-    router.push(`/products?category=${toSlug(catName)}&subCategory=${toSlug(subName)}`);
+
+    if (key === 'products') {
+      dispatch(filterByCategory(cat.name));
+      dispatch(filterBySubCategory(sub.name));
+      router.push(`/products?category=${toSlug(cat.name)}&subCategory=${toSlug(sub.name)}`);
+    } else {
+      router.push(`/services/${cat.slug}/${sub.slug}`);
+    }
   };
 
-  const renderCategoryDropdown = (menu, key, basePath) => (
-    <div
-      className="relative"
-      onMouseEnter={() => setActiveDropdown(key)}
-      onMouseLeave={closeDropdown}
-    >
-      <Link href={menu.href} className={navLinkClass(isActive(menu.href))}>
-        {menu.label}
-      </Link>
+  const renderCategoryDropdown = (menu, key) => {
+    const isService = key === 'services';
 
-      {activeDropdown === key && (
-        <div className="absolute top-full left-0 pt-2 z-50">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 py-2.5 w-[270px]">
-            <div className="px-4 py-1.5 mb-1 border-b border-slate-100 flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800">
-                Live Directory
-              </span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 font-bold">
-                {menu.categories.length}
-              </span>
-            </div>
-
-            {menu.categories.map((cat) => {
-              const hasSub = cat.subItems && cat.subItems.length > 0;
-              const isCatActive = activeCategory === cat.slug;
-
-              return (
-                <div
-                  key={cat.slug}
-                  className="relative"
-                  onMouseEnter={() => setActiveCategory(cat.slug)}
-                  onMouseLeave={() => setActiveCategory(null)}
-                >
-                  <button
-                    onClick={(e) =>
-                      key === 'products'
-                        ? handleCategoryClick(e, cat.name)
-                        : router.push(`${basePath}/${cat.slug}`)
-                    }
-                    className={`w-full flex items-center justify-between gap-3 px-4 py-2.5 text-xs font-semibold tracking-wide transition-colors text-left ${
-                      isCatActive
-                        ? 'bg-emerald-50 text-emerald-900 font-bold'
-                        : 'text-slate-700 hover:bg-emerald-50/60 hover:text-emerald-900'
-                    }`}
-                  >
-                    <span>{cat.name}</span>
-                    {hasSub && (
-                      <ChevronRight
-                        size={13}
-                        className={`transition-transform flex-shrink-0 ${
-                          isCatActive ? 'text-emerald-800 translate-x-0.5' : 'text-slate-400'
-                        }`}
-                      />
-                    )}
-                  </button>
-
-                  {hasSub && isCatActive && (
-                    <div className="absolute left-full top-0 pl-2">
-                      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 py-2.5 w-[280px] max-h-[75vh] overflow-y-auto">
-                        <div className="px-4 py-1.5 mb-1 border-b border-slate-100">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                            {cat.name} Types
-                          </span>
-                        </div>
-                        {cat.subItems.map((sub) => (
-                          <button
-                            key={sub.slug}
-                            onClick={(e) => handleSubCategoryClick(e, cat.name, sub.name)}
-                            className="w-full text-left block px-4 py-2 text-xs font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-900 transition-colors"
-                          >
-                            {sub.name}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-
-            <div className="pt-2 mt-1 border-t border-slate-100 px-3">
-              <Link
-                href={menu.href}
-                className="flex items-center justify-between px-3 py-1.5 rounded-lg text-[11px] font-bold text-emerald-800 hover:bg-emerald-50 transition"
-              >
-                <span>View Full Catalog</span>
-                <ArrowRight size={12} />
-              </Link>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-
-  const renderMobileCategoryMenu = (menu, key, basePath) => (
-    <div className="border-b border-slate-100">
-      <div className="flex items-center justify-between">
-        <Link
-          href={menu.href}
-          className="flex-1 py-3 text-xs font-bold uppercase tracking-wider text-slate-900"
-        >
+    return (
+      <div
+        className="relative"
+        onMouseEnter={() => setActiveDropdown(key)}
+        onMouseLeave={closeDropdown}
+      >
+        <Link href={menu.href} className={navLinkClass(isActive(menu.href))}>
           {menu.label}
         </Link>
-        <button
-          onClick={() => setMobileSubmenu(mobileSubmenu === key ? null : key)}
-          className="p-3 text-slate-500"
-        >
-          <ChevronDown
-            size={16}
-            className={`transition-transform ${mobileSubmenu === key ? 'rotate-180' : ''}`}
-          />
-        </button>
-      </div>
-      {mobileSubmenu === key && (
-        <div className="pl-4 pb-3 space-y-1">
-          {menu.categories.map((cat) => (
-            <div key={cat.slug} className="space-y-1">
-              <button
-                onClick={(e) => {
-                  if (key === 'products') {
-                    handleCategoryClick(e, cat.name);
-                    setMobileOpen(false);
-                  } else {
-                    router.push(`${basePath}/${cat.slug}`);
-                    setMobileOpen(false);
-                  }
-                }}
-                className="w-full text-left py-1.5 text-xs font-semibold text-slate-800 hover:text-emerald-800 flex items-center justify-between"
-              >
-                <span>{cat.name}</span>
-              </button>
-              {cat.subItems && cat.subItems.length > 0 && (
-                <div className="pl-3 space-y-1 border-l-2 border-emerald-100 ml-1">
-                  {cat.subItems.map((sub) => (
-                    <button
-                      key={sub.slug}
-                      onClick={(e) => {
-                        handleSubCategoryClick(e, cat.name, sub.name);
-                        setMobileOpen(false);
-                      }}
-                      className="w-full text-left block py-1 text-[11px] text-slate-600 hover:text-emerald-800"
-                    >
-                      {sub.name}
-                    </button>
-                  ))}
+
+        {activeDropdown === key && (
+          <div className="absolute top-full left-0 pt-2 z-50">
+            <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 py-2.5 w-[280px]">
+              <div className="px-4 py-1.5 mb-1 border-b border-slate-100 flex items-center justify-between">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800">
+                  {isService ? 'Service Categories' : 'Product Directory'}
+                </span>
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 font-bold">
+                  {menu.categories.length}
+                </span>
+              </div>
+
+              {menu.categories.length === 0 ? (
+                <div className="px-4 py-3 text-[11px] italic text-slate-400">
+                  Loading live catalog…
                 </div>
+              ) : (
+                menu.categories.map((cat) => {
+                  const hasSub = cat.subItems && cat.subItems.length > 0;
+                  const isCatActive = activeCategory === cat.slug;
+
+                  return (
+                    <div
+                      key={cat.slug}
+                      className="relative"
+                      onMouseEnter={() => setActiveCategory(cat.slug)}
+                      onMouseLeave={() => setActiveCategory(null)}
+                    >
+                      <button
+                        onClick={(e) => handleCategoryClick(e, key, cat)}
+                        className={`w-full flex items-center justify-between gap-3 px-4 py-2.5 text-xs font-semibold tracking-wide transition-colors text-left ${
+                          isCatActive
+                            ? 'bg-emerald-50 text-emerald-900 font-bold'
+                            : 'text-slate-700 hover:bg-emerald-50/60 hover:text-emerald-900'
+                        }`}
+                      >
+                        <span className="line-clamp-1">{cat.name}</span>
+                        {hasSub && (
+                          <ChevronRight
+                            size={13}
+                            className={`transition-transform flex-shrink-0 ${
+                              isCatActive ? 'text-emerald-800 translate-x-0.5' : 'text-slate-400'
+                            }`}
+                          />
+                        )}
+                      </button>
+
+                      {/* Submenu Flyout */}
+                      {hasSub && isCatActive && (
+                        <div className="absolute left-full top-0 pl-2">
+                          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 py-2.5 w-[280px] max-h-[75vh] overflow-y-auto">
+                            <div className="px-4 py-1.5 mb-1 border-b border-slate-100">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                {cat.name} {isService ? 'Packages' : 'Types'}
+                              </span>
+                            </div>
+                            {cat.subItems.map((sub) => (
+                              <button
+                                key={sub.slug}
+                                onClick={(e) => handleSubCategoryClick(e, key, cat, sub)}
+                                className="w-full text-left block px-4 py-2 text-xs font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-900 transition-colors"
+                              >
+                                {sub.name}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
               )}
+
+              <div className="pt-2 mt-1 border-t border-slate-100 px-3">
+                <Link
+                  href={menu.href}
+                  className="flex items-center justify-between px-3 py-1.5 rounded-lg text-[11px] font-bold text-emerald-800 hover:bg-emerald-50 transition"
+                >
+                  <span>{isService ? 'All Services & Packages' : 'View Full Catalog'}</span>
+                  <ArrowRight size={12} />
+                </Link>
+              </div>
             </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <header className="w-full sticky top-0 z-[999]">
+      {/* Top Bar */}
       <div className="bg-[#1b3d24] text-white text-xs py-1.5 px-8 sm:px-12 lg:px-20 xl:px-28">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4 sm:gap-6">
@@ -325,6 +321,7 @@ export default function Navbar() {
         </div>
       </div>
 
+      {/* Main Navbar */}
       <nav
         className={`bg-white px-8 sm:px-12 lg:px-20 xl:px-28 transition-shadow duration-300 ${
           scrolled ? 'shadow-lg' : 'shadow-sm'
@@ -338,8 +335,8 @@ export default function Navbar() {
               HOME
             </Link>
 
-            {renderCategoryDropdown(dynamicProductsMenu, 'products', '/products')}
-            {renderCategoryDropdown(dynamicServicesMenu, 'services', '/services')}
+            {renderCategoryDropdown(dynamicProductsMenu, 'products')}
+            {renderCategoryDropdown(dynamicServicesMenu, 'services')}
 
             <div
               className="relative"
@@ -371,13 +368,6 @@ export default function Navbar() {
                         </Link>
                       ))}
                     </div>
-                    <Link
-                      href={areasMenu.href}
-                      className="flex items-center justify-center gap-1.5 px-5 py-3 border-t border-slate-100 text-xs font-bold text-emerald-800 uppercase tracking-wider hover:bg-emerald-50 transition-colors"
-                    >
-                      View All Service Locations
-                      <ArrowRight size={13} />
-                    </Link>
                   </div>
                 </div>
               )}
@@ -419,6 +409,7 @@ export default function Navbar() {
         </div>
       </nav>
 
+      {/* Mobile Drawer — with dynamic services accordion */}
       {mobileOpen && (
         <div className="lg:hidden fixed inset-0 top-[108px] bg-white z-[998] overflow-y-auto">
           <div className="px-6 py-4 space-y-1">
@@ -428,45 +419,53 @@ export default function Navbar() {
             >
               HOME
             </Link>
+            <Link
+              href="/products"
+              className="block py-3 text-xs font-bold uppercase tracking-wider text-slate-900 border-b border-slate-100"
+            >
+              PRODUCTS
+            </Link>
 
-            {renderMobileCategoryMenu(dynamicProductsMenu, 'products', '/products')}
-            {renderMobileCategoryMenu(dynamicServicesMenu, 'services', '/services')}
+            <button
+              onClick={() => setMobileSubmenu(mobileSubmenu === 'services' ? null : 'services')}
+              className="w-full flex items-center justify-between py-3 text-xs font-bold uppercase tracking-wider text-slate-900 border-b border-slate-100"
+            >
+              SERVICES
+              <ChevronDown
+                size={14}
+                className={`transition-transform ${mobileSubmenu === 'services' ? 'rotate-180' : ''}`}
+              />
+            </button>
 
-            <div className="border-b border-slate-100">
-              <div className="flex items-center justify-between">
+            {mobileSubmenu === 'services' && (
+              <div className="py-2 border-b border-slate-100">
                 <Link
-                  href={areasMenu.href}
-                  className="flex-1 py-3 text-xs font-bold uppercase tracking-wider text-slate-900"
+                  href="/services"
+                  className="block py-2 pl-3 text-xs font-bold text-emerald-800"
                 >
-                  {areasMenu.label}
+                  All Services & Packages
                 </Link>
-                <button
-                  onClick={() =>
-                    setMobileSubmenu(mobileSubmenu === 'areas' ? null : 'areas')
-                  }
-                  className="p-3 text-slate-500"
-                >
-                  <ChevronDown
-                    size={16}
-                    className={`transition-transform ${mobileSubmenu === 'areas' ? 'rotate-180' : ''}`}
-                  />
-                </button>
-              </div>
-              {mobileSubmenu === 'areas' && (
-                <div className="grid grid-cols-2 gap-x-2 pb-3">
-                  {areasMenu.items.map((area) => (
+                {dynamicServicesMenu.categories.map((cat) => (
+                  <div key={cat.slug} className="mt-1">
                     <Link
-                      key={area}
-                      href={`/area-we-serve/${toSlug(area)}`}
-                      className="flex items-center gap-1.5 py-2 text-xs text-slate-600 hover:text-emerald-800"
+                      href={`/services/${cat.slug}`}
+                      className="block py-2 pl-3 text-xs font-semibold text-slate-800"
                     >
-                      <MapPin size={11} className="text-emerald-700 flex-shrink-0" />
-                      {area}
+                      {cat.name}
                     </Link>
-                  ))}
-                </div>
-              )}
-            </div>
+                    {cat.subItems.map((sub) => (
+                      <Link
+                        key={sub.slug}
+                        href={`/services/${cat.slug}/${sub.slug}`}
+                        className="block py-1.5 pl-7 text-xs text-slate-600"
+                      >
+                        {sub.name}
+                      </Link>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
 
             <Link
               href="/contact"
