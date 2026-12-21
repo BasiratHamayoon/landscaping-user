@@ -1,17 +1,17 @@
-// redux/store.js
 import { configureStore } from '@reduxjs/toolkit';
-import cartReducer from './slices/cartSlice';
-import productReducer from './slices/productSlice';
-import serviceReducer from './slices/serviceSlice';
+import productReducer from '@/redux/slices/productSlice';
+import serviceReducer from '@/redux/slices/serviceSlice';
+import cartReducer from '@/redux/slices/cartSlice';
+import areaReducer from '@/redux/slices/areaSlice';
 
 export const store = configureStore({
   reducer: {
-    cart: cartReducer,
     products: productReducer,
     services: serviceReducer,
+    cart: cartReducer,
+    areas: areaReducer,
   },
-  middleware: (getDefaultMiddleware) =>
-    getDefaultMiddleware({ serializableCheck: false }),
+  devTools: process.env.NODE_ENV !== 'production',
 });
 
 export default store;

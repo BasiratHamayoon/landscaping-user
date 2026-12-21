@@ -1,4 +1,3 @@
-// components/layout/Navbar.jsx
 'use client';
 
 import { useState, useEffect, useMemo, useRef } from 'react';
@@ -21,16 +20,11 @@ import { useSelector, useDispatch } from 'react-redux';
 import { selectCartCount, showCart } from '@/redux/actions/cartActions';
 import { fetchProducts, filterByCategory, filterBySubCategory } from '@/redux/actions/productActions';
 import { fetchAllServices } from '@/redux/actions/serviceActions';
-import { navMenus } from '@/lib/navData';
+import { apiFetch, toSlug } from '@/lib/api';
 import SearchModal from '@/components/SearchModal';
 import MapleLogo from '@/components/MapleLogo';
 
-const toSlug = (text) =>
-  String(text || '')
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
+const AREAS_NAV_LABEL = 'AREAS WE SERVE';
 
 export default function Navbar() {
   const pathname = usePathname();
@@ -39,7 +33,6 @@ export default function Navbar() {
 
   const cartCount = useSelector(selectCartCount);
 
-  // ================= 🛍️ PRODUCTS (live backend) =================
   const {
     categories: productCategories = [],
     subCategoriesMap: productSubMap = {},
@@ -47,16 +40,15 @@ export default function Navbar() {
     loading: productsLoading,
   } = useSelector((state) => state.products || {});
 
-  // ================= 🌿 SERVICES (live backend) =================
-  // serviceSlice exposes: serviceCategories, subServicesMap, loading.
-  // Defensive fallbacks also support a slice variant keyed as `services`.
   const servicesState = useSelector((state) => state.services || {});
-  const serviceCategories =
-    servicesState.serviceCategories || servicesState.services || [];
+  const serviceCategories = servicesState.serviceCategories || servicesState.services || [];
   const subServicesMap = servicesState.subServicesMap || {};
   const servicesLoading = Boolean(servicesState.loading);
-  const servicesLoaded =
-    Boolean(servicesState.isLoaded) || serviceCategories.length > 0;
+  const servicesLoaded = Boolean(servicesState.isLoaded) || serviceCategories.length > 0;
+
+  const [areasList, setAreasList] = useState([]);
+  const [areasLoading, setAreasLoading] = useState(false);
+  const [mounted, setMounted] = useState(false);
 
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -65,20 +57,44 @@ export default function Navbar() {
   const [mobileSubmenu, setMobileSubmenu] = useState(null);
   const [searchOpen, setSearchOpen] = useState(false);
 
-  // Single-run mount guard — prevents Redux fetch loops
   const hasFetchedRef = useRef(false);
 
-useEffect(() => {
-  if (!hasFetchedRef.current) {
-    hasFetchedRef.current = true;
-    if (!productsLoaded && !productsLoading) {
-      dispatch(fetchProducts());
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!hasFetchedRef.current) {
+      hasFetchedRef.current = true;
+      if (!productsLoaded && !productsLoading) {
+        dispatch(fetchProducts());
+      }
+      if (!servicesLoaded && !servicesLoading) {
+        dispatch(fetchAllServices());
+      }
     }
-    if (!servicesLoaded && !servicesLoading) {
-      dispatch(fetchAllServices()); // <-- calls fetchAllServices()
-    }
-  }
-}, [dispatch, productsLoaded, productsLoading, servicesLoaded, servicesLoading]);
+  }, [dispatch, productsLoaded, productsLoading, servicesLoaded, servicesLoading]);
+
+  useEffect(() => {
+    let isMounted = true;
+    setAreasLoading(true);
+    apiFetch('/areas')
+      .then((res) => {
+        if (!isMounted) return;
+        const list = res?.data?.areaList || res?.data?.areas || res?.areas || res?.areaList || [];
+        setAreasList(list);
+      })
+      .catch(() => {
+        if (isMounted) setAreasList([]);
+      })
+      .finally(() => {
+        if (isMounted) setAreasLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 10);
@@ -98,15 +114,13 @@ useEffect(() => {
     setActiveCategory(null);
   };
 
-  const isActive = (href) =>
-    href === '/' ? pathname === '/' : pathname.startsWith(href);
+  const isActive = (href) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
 
   const navLinkClass = (active) =>
     `block px-3 py-2 text-[13px] font-semibold tracking-wide transition-colors uppercase ${
       active ? 'text-emerald-800' : 'text-slate-700 hover:text-emerald-800'
     }`;
 
-  // ================= 🛍️ DYNAMIC PRODUCTS MENU (NO hardcoded fallback) =================
   const dynamicProductsMenu = useMemo(
     () => ({
       label: 'PRODUCTS',
@@ -123,9 +137,6 @@ useEffect(() => {
     [productCategories, productSubMap]
   );
 
-  // ================= 🌿 DYNAMIC SERVICES MENU (GET /api/v1/services) =================
-  // serviceCategories = pillars; subItems resolved via subServicesMap (keyed by
-  // slug AND title) or the nested subItems already attached by the backend.
   const dynamicServicesMenu = useMemo(
     () => ({
       label: 'SERVICES',
@@ -133,25 +144,17 @@ useEffect(() => {
       categories: serviceCategories.map((srv) => {
         const srvName = srv.title || srv.name;
         const srvSlug = srv.slug || toSlug(srvName);
-        const liveSubs =
-          subServicesMap[srvSlug] ||
-          subServicesMap[srvName] ||
-          srv.subItems ||
-          [];
+        const liveSubs = subServicesMap[srvSlug] || subServicesMap[srvName] || srv.subItems || [];
 
         return {
           name: srvName,
           slug: srvSlug,
           subItems: liveSubs
             .map((sub) => {
-              const subName =
-                typeof sub === 'string' ? sub : sub.title || sub.name || '';
+              const subName = typeof sub === 'string' ? sub : sub.title || sub.name || '';
               return {
                 name: subName,
-                slug:
-                  typeof sub === 'string'
-                    ? toSlug(sub)
-                    : sub.slug || toSlug(subName),
+                slug: typeof sub === 'string' ? toSlug(sub) : sub.slug || toSlug(subName),
               };
             })
             .filter((sub) => sub.name && sub.slug),
@@ -161,9 +164,6 @@ useEffect(() => {
     [serviceCategories, subServicesMap]
   );
 
-  const areasMenu = navMenus.areaWeServe;
-
-  // Pillar click → /services/:serviceSlug (backend: GET /api/v1/services/:serviceSlug)
   const handleCategoryClick = (e, key, cat) => {
     e.preventDefault();
     closeDropdown();
@@ -176,8 +176,6 @@ useEffect(() => {
     }
   };
 
-  // Package click → /services/:serviceSlug/:subServiceSlug
-  // (backend: GET /api/v1/services/:serviceSlug/:subServiceSlug)
   const handleSubCategoryClick = (e, key, cat, sub) => {
     e.preventDefault();
     closeDropdown();
@@ -217,9 +215,7 @@ useEffect(() => {
               </div>
 
               {menu.categories.length === 0 ? (
-                <div className="px-4 py-3 text-[11px] italic text-slate-400">
-                  Loading live catalog…
-                </div>
+                <div className="px-4 py-3 text-[11px] italic text-slate-400">Loading live catalog…</div>
               ) : (
                 menu.categories.map((cat) => {
                   const hasSub = cat.subItems && cat.subItems.length > 0;
@@ -233,6 +229,7 @@ useEffect(() => {
                       onMouseLeave={() => setActiveCategory(null)}
                     >
                       <button
+                        type="button"
                         onClick={(e) => handleCategoryClick(e, key, cat)}
                         className={`w-full flex items-center justify-between gap-3 px-4 py-2.5 text-xs font-semibold tracking-wide transition-colors text-left ${
                           isCatActive
@@ -251,7 +248,6 @@ useEffect(() => {
                         )}
                       </button>
 
-                      {/* Submenu Flyout */}
                       {hasSub && isCatActive && (
                         <div className="absolute left-full top-0 pl-2">
                           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 py-2.5 w-[280px] max-h-[75vh] overflow-y-auto">
@@ -262,6 +258,7 @@ useEffect(() => {
                             </div>
                             {cat.subItems.map((sub) => (
                               <button
+                                type="button"
                                 key={sub.slug}
                                 onClick={(e) => handleSubCategoryClick(e, key, cat, sub)}
                                 className="w-full text-left block px-4 py-2 text-xs font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-900 transition-colors"
@@ -295,7 +292,6 @@ useEffect(() => {
 
   return (
     <header className="w-full sticky top-0 z-[999]">
-      {/* Top Bar */}
       <div className="bg-[#1b3d24] text-white text-xs py-1.5 px-8 sm:px-12 lg:px-20 xl:px-28">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4 sm:gap-6">
@@ -321,7 +317,6 @@ useEffect(() => {
         </div>
       </div>
 
-      {/* Main Navbar */}
       <nav
         className={`bg-white px-8 sm:px-12 lg:px-20 xl:px-28 transition-shadow duration-300 ${
           scrolled ? 'shadow-lg' : 'shadow-sm'
@@ -343,8 +338,8 @@ useEffect(() => {
               onMouseEnter={() => setActiveDropdown('areas')}
               onMouseLeave={closeDropdown}
             >
-              <Link href={areasMenu.href} className={navLinkClass(isActive(areasMenu.href))}>
-                {areasMenu.label}
+              <Link href="/area-we-serve" className={navLinkClass(isActive('/area-we-serve'))}>
+                {AREAS_NAV_LABEL}
               </Link>
 
               {activeDropdown === 'areas' && (
@@ -352,21 +347,43 @@ useEffect(() => {
                   <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 w-[480px] overflow-hidden">
                     <div className="px-5 py-3 border-b border-slate-100 bg-emerald-50/60 flex items-center justify-between">
                       <p className="text-[11px] font-bold text-emerald-900 uppercase tracking-wider">
-                        Areas We Serve Across Dubai & Abu Dhabi
+                        Active Service Zones {mounted && areasList.length > 0 ? `(${areasList.length})` : ''}
                       </p>
                       <MapPin size={13} className="text-emerald-800" />
                     </div>
-                    <div className="grid grid-cols-2 gap-x-2 p-3">
-                      {areasMenu.items.map((area) => (
-                        <Link
-                          key={area}
-                          href={`/area-we-serve/${toSlug(area)}`}
-                          className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 whitespace-nowrap hover:bg-emerald-50 hover:text-emerald-900 transition-colors"
-                        >
-                          <MapPin size={12} className="text-emerald-700 flex-shrink-0" />
-                          {area}
-                        </Link>
-                      ))}
+
+                    <div className="p-3">
+                      {areasLoading && areasList.length === 0 ? (
+                        <p className="p-4 text-center text-xs text-slate-400 italic">
+                          Loading active service areas…
+                        </p>
+                      ) : areasList.length === 0 ? (
+                        <p className="p-4 text-center text-xs text-slate-400 italic">
+                          No operational zones found.
+                        </p>
+                      ) : (
+                        <div className="grid grid-cols-2 gap-x-2 max-h-[60vh] overflow-y-auto">
+                          {areasList.map((area) => (
+                            <Link
+                              key={area.slug || area.id || area.name}
+                              href={`/area-we-serve/${area.slug || toSlug(area.name)}`}
+                              className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 whitespace-nowrap hover:bg-emerald-50 hover:text-emerald-900 transition-colors"
+                            >
+                              <MapPin size={12} className="text-emerald-700 flex-shrink-0" />
+                              <span className="truncate">{area.name}</span>
+                            </Link>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+                      <Link
+                        href="/area-we-serve"
+                        className="text-xs font-bold text-emerald-800 hover:underline flex items-center gap-1"
+                      >
+                        View All Coverage Areas <ArrowRight size={12} />
+                      </Link>
                     </div>
                   </div>
                 </div>
@@ -380,6 +397,7 @@ useEffect(() => {
 
           <div className="flex items-center gap-2">
             <button
+              type="button"
               onClick={() => setSearchOpen(true)}
               aria-label="Search"
               className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-slate-100 transition-colors text-slate-700"
@@ -387,6 +405,7 @@ useEffect(() => {
               <Search size={18} />
             </button>
             <button
+              type="button"
               onClick={() => dispatch(showCart())}
               aria-label="Cart"
               className="relative w-9 h-9 flex items-center justify-center rounded-full hover:bg-slate-100 transition-colors text-slate-700"
@@ -399,6 +418,7 @@ useEffect(() => {
               )}
             </button>
             <button
+              type="button"
               onClick={() => setMobileOpen(!mobileOpen)}
               aria-label="Toggle menu"
               className="lg:hidden w-9 h-9 flex items-center justify-center rounded-full hover:bg-slate-100 transition-colors text-slate-700"
@@ -409,7 +429,6 @@ useEffect(() => {
         </div>
       </nav>
 
-      {/* Mobile Drawer — with dynamic services accordion */}
       {mobileOpen && (
         <div className="lg:hidden fixed inset-0 top-[108px] bg-white z-[998] overflow-y-auto">
           <div className="px-6 py-4 space-y-1">
@@ -427,6 +446,7 @@ useEffect(() => {
             </Link>
 
             <button
+              type="button"
               onClick={() => setMobileSubmenu(mobileSubmenu === 'services' ? null : 'services')}
               className="w-full flex items-center justify-between py-3 text-xs font-bold uppercase tracking-wider text-slate-900 border-b border-slate-100"
             >
@@ -463,6 +483,38 @@ useEffect(() => {
                       </Link>
                     ))}
                   </div>
+                ))}
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setMobileSubmenu(mobileSubmenu === 'areas' ? null : 'areas')}
+              className="w-full flex items-center justify-between py-3 text-xs font-bold uppercase tracking-wider text-slate-900 border-b border-slate-100"
+            >
+              {AREAS_NAV_LABEL}
+              <ChevronDown
+                size={14}
+                className={`transition-transform ${mobileSubmenu === 'areas' ? 'rotate-180' : ''}`}
+              />
+            </button>
+
+            {mobileSubmenu === 'areas' && (
+              <div className="py-2 border-b border-slate-100 max-h-[40vh] overflow-y-auto">
+                <Link
+                  href="/area-we-serve"
+                  className="block py-2 pl-3 text-xs font-bold text-emerald-800"
+                >
+                  All Service Zones & Coverage
+                </Link>
+                {areasList.map((area) => (
+                  <Link
+                    key={area.slug || area.id || area.name}
+                    href={`/area-we-serve/${area.slug || toSlug(area.name)}`}
+                    className="block py-1.5 pl-5 text-xs text-slate-700"
+                  >
+                    {area.name}
+                  </Link>
                 ))}
               </div>
             )}
