@@ -3,15 +3,15 @@ import BrandsSection from '@/components/home/BrandsSection';
 import AboutSection from '@/components/home/AboutSection';
 import WhyChooseUs from '@/components/home/WhyChooseUs';
 import ServicesSection from '@/components/home/ServicesSection';
+import FeaturedProductsSection from '@/components/home/FeaturedProductsSection';
 import TestimonialsSection from '@/components/home/TestimonialsSection';
 import LocationsSection from '@/components/home/LocationsSection';
-import ProjectsSection from '@/components/home/ProjectsSection';
 import FAQSection from '@/components/home/FAQSection';
 
 export const metadata = {
-  title: 'Royal Plantscape | Landscape Design & Maintenance in Dubai, UAE',
+  title: 'The Maple Landscaping LLC | Landscape Design & Garden Maintenance in Dubai, UAE',
   description:
-    'Transform your outdoor space with professional landscape design, garden maintenance and more in Dubai, UAE.',
+    'Transform your outdoor space with professional landscape design, garden maintenance, swimming pools, pergolas, and premium botanical products in Dubai, UAE.',
 };
 
 export default function HomePage() {
@@ -22,9 +22,9 @@ export default function HomePage() {
       <AboutSection />
       <ServicesSection />
       <WhyChooseUs />
+      <FeaturedProductsSection />
       <TestimonialsSection />
       <LocationsSection />
-      <ProjectsSection />
       <FAQSection />
     </div>
   );
