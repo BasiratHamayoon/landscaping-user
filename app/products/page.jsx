@@ -1,15 +1,24 @@
 // app/(user)/products/page.jsx
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, Suspense } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchProducts } from '@/redux/actions/productActions';
 import CategoryView from '@/components/products/CategoryView';
-import { Sparkles, Trees, ShieldCheck, Truck, RefreshCw } from 'lucide-react';
+import { Sparkles, Trees, ShieldCheck, Truck, RefreshCw, Loader2 } from 'lucide-react';
+
+function ProductsSkeleton() {
+  return (
+    <div className="py-12 flex flex-col items-center justify-center text-slate-500">
+      <Loader2 className="w-8 h-8 animate-spin text-emerald-700 mb-3" />
+      <p className="text-sm font-medium">Loading botanical collection...</p>
+    </div>
+  );
+}
 
 export default function ProductsPage() {
   const dispatch = useDispatch();
-  const { products, loading, error } = useSelector((state) => state.products || {});
+  const { loading, error } = useSelector((state) => state.products || {});
 
   useEffect(() => {
     dispatch(fetchProducts());
@@ -53,7 +62,7 @@ export default function ProductsPage() {
         </div>
       </section>
 
-      {/* Main Catalog with Dynamic Category Sidebar */}
+      {/* Main Catalog wrapped in Suspense */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
         {error ? (
           <div className="p-8 my-8 text-center rounded-2xl bg-red-50 border border-red-200 text-red-800 max-w-xl mx-auto shadow-sm">
@@ -68,7 +77,9 @@ export default function ProductsPage() {
             </button>
           </div>
         ) : (
-          <CategoryView />
+          <Suspense fallback={<ProductsSkeleton />}>
+            <CategoryView />
+          </Suspense>
         )}
       </main>
     </div>
